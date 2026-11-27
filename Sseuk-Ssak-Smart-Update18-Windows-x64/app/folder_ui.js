@@ -57,7 +57,7 @@ function renderFolderPage(){
  $('#section').textContent='폴더 선택 및 정리';$('#tools').replaceChildren();$('#filters').replaceChildren();$('#actionbar').replaceChildren();const list=$('#list');list.replaceChildren();
  const intro=folderSteps();list.append(intro);
  const host=make('div','folder-page-results');list.append(host);
- if(state.root)btn(intro,'비슷한 폴더 찾기',()=>openFolderCompare(host),'primary');else host.append(make('p','blank','위에서 폴더들이 들어 있는 위치를 먼저 선택해 주세요.'));
+ if(state.root){btn(intro,'비슷한 폴더 찾기',()=>openFolderCompare(host),'primary');btn(intro,'빈 폴더 찾기',()=>openEmptyFolders(host),'outline-control')}else host.append(make('p','blank','위에서 폴더들이 들어 있는 위치를 먼저 선택해 주세요.'));
 }
 
 // 폴더 정리 순서를 아이콘 단계로 보여 준다. 아이콘은 고정 SVG 문자열.
@@ -72,4 +72,20 @@ function folderSteps(){
  steps.forEach(([svg,title,desc],i)=>{const li=make('li','folder-step');const ic=make('span','folder-step-icon');ic.innerHTML=svg;const text=make('div','folder-step-text');text.append(make('small','folder-step-no','STEP '+(i+1)),make('b','',title),make('span','',desc));li.append(ic,text);list.append(li)});
  box.append(list,make('p','folder-steps-note','날짜는 폴더 자체의 수정 날짜, 크기는 하위 파일의 합계예요. 각 묶음에서 날짜순·크기순으로 정렬할 수 있어요.'));
  return box;
+}
+
+// 파일이 하나도 없는 폴더(하위 빈 폴더 포함)를 찾아 휴지통으로 옮긴다.
+async function openEmptyFolders(host){
+ let data;if(busy||scanning)return;lock(true);try{data=await api('empty_find')}catch(e){say(e.message);return}finally{lock(false)}
+ host.replaceChildren();const card=make('section','smart-card');host.append(card);
+ card.append(make('h3','','빈 폴더 '+data.items.length+'개'),make('p','smart-note','하위 폴더까지 파일이 하나도 없는 폴더만 보여 줍니다. 바깥 폴더가 비어 있으면 안쪽 빈 폴더는 함께 옮겨지므로 바깥 폴더만 표시합니다. 숨김 파일이나 desktop.ini가 있으면 빈 폴더로 보지 않습니다.'));
+ if(!data.items.length){card.append(make('p','blank','빈 폴더가 없어요.'));return}
+ const selected=new Set(data.items.map(i=>i.id)),list=make('div','folder-entry-list');card.append(list);
+ for(const item of data.items){const label=make('label','folder-select-row');const box=make('input');box.type='checkbox';box.checked=true;box.setAttribute('aria-label',item.path+' 선택');box.onchange=()=>{box.checked?selected.add(item.id):selected.delete(item.id)};const text=make('span');text.append(make('b','',item.path.split(/[\\/]/).pop()),make('small','',item.path));label.append(box,text);list.append(label)}
+ const actions=make('div','smart-actions');card.append(actions);
+ btn(actions,'선택한 빈 폴더 휴지통으로 이동',async()=>{
+  if(busy||scanning)return;if(!selected.size){say('옮길 빈 폴더를 선택해 주세요.');return}
+  if(!await modal('빈 폴더 '+selected.size+'개를 휴지통으로 옮길까요?','옮기기 직전에 비어 있는지 다시 확인합니다. 휴지통에서 복원할 수 있습니다.','휴지통으로 이동'))return;
+  lock(true);try{const r=await api('empty_remove',{ids:[...selected],confirmed:true});state=r.state;card.replaceChildren(make('p','','휴지통 이동 '+r.moved.length+'개 · 건너뜀 '+r.failed.length+'개'));for(const f of r.failed)card.append(make('p','smart-fail',f.path+' — '+f.message));say('빈 폴더 정리가 끝났어요.')}catch(e){say(e.message)}finally{lock(false)}
+ },'primary');
 }

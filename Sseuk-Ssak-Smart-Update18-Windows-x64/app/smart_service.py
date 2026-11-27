@@ -11,6 +11,7 @@ class SmartService:
         self.manager = None
         self.current = '.'
         self.demo = False
+        self.history = []  # (원래 경로, 옮긴 경로) 상대 경로. 이 세션에서만 유지
 
     def select(self, root, demo=False):
         candidate = Path(root).resolve()
@@ -23,11 +24,12 @@ class SmartService:
         manager.load_favorites()
         self.root, self.manager = candidate, manager
         self.current, self.demo = '.', demo
+        self.history = []
         return self.snapshot()
 
     def snapshot(self):
         if not self.manager:
-            return {'root': '', 'current': '.', 'items': [], 'favorites': [], 'demo': False}
+            return {'root': '', 'current': '.', 'items': [], 'favorites': [], 'demo': False, 'undo': None}
         folder = self.manager.path(self.current)
         if not folder.is_dir():
             self.current = '.'
@@ -50,6 +52,7 @@ class SmartService:
             'items': items,
             'favorites': self.manager.load_favorites(),
             'demo': self.demo,
+            'undo': {'from': self.history[-1][1], 'to': self.history[-1][0]} if self.history else None,
         }
 
     def handle(self, data):
@@ -101,18 +104,46 @@ class SmartService:
                 data.get('date') or None,
             )
         elif op in ('move', 'rename'):
+            source = self._relative(data['source'])
             result = m.transfer(data['source'], data['target'], data.get('category') or None, data.get('date') or None)
+            self.history.append((source, result['적용된 경로/파일명']))
         elif op == 'revise':
             if Path(data['source']).suffix.lower() not in {'.txt', '.md', '.csv'}:
                 raise RuleViolation('수정본 저장은 텍스트 문서(.txt/.md/.csv)만 지원합니다.')
             result = m.save_revision(data['source'], data.get('text', ''))
         elif op == 'archive':
+            source = self._relative(data['source'])
             result = m.archive(data['source'])
+            self.history.append((source, result['적용된 경로/파일명']))
+        elif op == 'undo':
+            result = self._undo()
         elif op == 'favorite':
             result = m.favorite(data['action'], data['target'])
         else:
             raise RuleViolation('지원하지 않는 정리 작업입니다.')
         return dict(self.snapshot(), result=result)
+
+    def _relative(self, path):
+        return str(self.manager.path(path).relative_to(self.root))
+
+    def _undo(self):
+        if not self.history:
+            raise RuleViolation('되돌릴 이동·이름 변경·보관 기록이 없어요.')
+        original, moved = self.history[-1]
+        src, dest = self.manager.path(moved), self.manager.path(original)
+        if not src.exists():
+            self.history.pop()
+            raise RuleViolation('옮긴 항목이 이미 없어요. 이 기록은 되돌릴 수 없어 목록에서 뺐어요.')
+        if dest.exists():
+            raise RuleViolation('원래 위치에 같은 이름의 항목이 생겨 되돌릴 수 없어요. 그 항목을 먼저 정리해 주세요.')
+        if not dest.parent.is_dir():
+            raise RuleViolation('원래 있던 폴더가 없어져 되돌릴 수 없어요.')
+        self.manager.load_favorites()  # 설정 오류는 실제 이동 전에 발견
+        # 이름 규칙은 다시 검사하지 않음: 원래 이름으로 돌려놓는 작업
+        src.rename(dest)
+        self.history.pop()
+        self.manager.update_favorites(src, dest)
+        return self.manager.result('되돌리기 완료', dest, '마지막 이동을 취소하고 원래 위치로 돌려놓았어요.')
 
     def make_demo(self):
         # A new dedicated directory is used each time. Existing user files are untouched.

@@ -84,3 +84,41 @@ def validate(root, item):
     )
     if not same:
         raise ValueError('목록을 연 뒤 파일 또는 폴더 내용이 바뀌었어요. 다시 검사해 주세요.')
+
+
+def _skip(path):
+    return path == APP or path.is_relative_to(APP) or APP.is_relative_to(path) or HOLD.casefold() in [
+        v.casefold() for v in path.parts
+    ]
+
+
+def find_empty(root):
+    """Return the top-most folders below root that contain no files at any depth.
+
+    Links, unreadable folders and anything holding a file (desktop.ini included) are never empty.
+    """
+    root = Path(root)
+    empty = set()
+    # Bottom-up, so children are decided before parents. Unreadable folders are not yielded.
+    for base, dirs, files in os.walk(root, topdown=False, followlinks=False):
+        base = Path(base)
+        if files or _skip(base) or not plain(base):
+            continue
+        if all(base / d in empty for d in dirs):
+            empty.add(base)
+    empty.discard(root)
+    return sorted((p for p in empty if p.parent not in empty), key=lambda p: str(p).casefold())
+
+
+def still_empty(root, path):
+    """Recheck one folder right before it moves."""
+    _check_location(root, path)
+    if not path.is_dir():
+        return False
+    def error(e):
+        raise e
+
+    for base, dirs, files in os.walk(path, onerror=error, followlinks=False):
+        if files or not all(plain(Path(base) / d) for d in dirs):
+            return False
+    return True

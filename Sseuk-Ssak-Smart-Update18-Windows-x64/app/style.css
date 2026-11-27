@@ -198,3 +198,24 @@ body:has(#reduce:checked) .storage-seg,body:has(#reduce:checked) .storage-legend
 .folder-steps-panel>button{margin-top:14px}
 .smart-actions button{padding:0 14px;min-width:0}
 #storageResult .storage-hole strong{font-size:15px}
+
+/* 다크 모드: Windows 앱 테마 설정을 따른다 */
+@media (prefers-color-scheme:dark){
+:root{color-scheme:dark;--ink:#e6e9ed;--muted:#a3acb7;--brand:#c93645;--rose:#3a2329;--line:#30363e;--bg:#121418}
+aside,.content,.row,.guide,#actionbar:not(:empty),.space-panel:not(:empty),.storage-hole,.folder-step,.folder-select-row,.storage-legend p.is-hot,.group-mode-button,.filter-panel .chip,.chip,dialog,.smart-field input,.smart-field select,.typebar select,.folder-list-controls select,.group-keyword{background:#1b1f24;color:var(--ink)}
+button,.tile,.file-open,.result-scroll th,.storage-card,.storage-type,.rank-sort,.restore-help,.folder-differences,.filter-panel,.folder-page-results .smart-card,.smart-card,.folder-steps-panel,#progressMeter,#progressMeter::-webkit-progress-bar{background:#252a31;color:var(--ink)}
+.result-scroll,.result-scroll th,.result-scroll td,.space-panel:not(:empty),.storage-total,.restore-help,.filter-panel,.folder-page-results .smart-card,.folder-select-row,.group-mode-button,.filter-panel .chip,.chip,.smart-field input,.smart-field select,.typebar select,.folder-list-controls select,.group-keyword,.rank-sort,.proportional-layout #actionbar:not(:empty){border-color:var(--line)}
+#hero{background:linear-gradient(110deg,#2a1d21,#2d1e23 58%,#3b2229)}
+.navbtn.active,.row.selected,.keeper-row,.keep-button:disabled,.folder-ack,#scanPanel:not([hidden]),.scan-track,.folder-select-row:has(input:checked),.filter-panel:has(.group-mode-buttons),.guide:nth-child(1) .tile,.folder-step-icon{background:var(--rose)}
+.navbtn.active,.keep-button:disabled,.welcome-step,.folder-step-no,.guide:nth-child(1) .tile,.folder-step-icon,.typebar select{color:#f0a2ac}
+#tools button,.outline-control{background:#2a1e22!important;color:#f0a2ac!important;border-color:#8c4a55!important}
+.chip.on,.filter-panel .chip.on{background:#e6e9ed;border-color:#e6e9ed;color:#121418}
+.settings small,header i,.text em,.result-scroll small,.filter-note,.repair-link,.storage-hole small,#resultPageNumber,.sort-caption,.storage-tiny-note,.folder-select-row small,.welcome-safety,.smart-field input::placeholder,.group-keyword::placeholder{color:var(--muted)}
+.text em.error,.result-scroll small.error,.smart-fail{color:#f28b97}
+.smart-pass{color:#7fd3a2}
+.guide:nth-child(2) .tile,.folder-step:nth-child(2) .folder-step-icon{background:#1d2a36;color:#9cc0e2}
+.guide:nth-child(3) .tile,.folder-step:nth-child(3) .folder-step-icon{background:#1c2c25;color:#93cdb2}
+.cross-folder-note{background:#1a2833;border-color:#2c4556;color:#a9c8de}
+.filter-panel-title{color:#b8c4d6}
+dialog::backdrop{background:#000a}
+}

@@ -1,5 +1,5 @@
 'use strict';
-let smartState={root:'',current:'.',items:[],favorites:[],demo:false},smartReport=[],smartResult=null;
+let smartState={root:'',current:'.',items:[],favorites:[],demo:false,undo:null},smartReport=[],smartResult=null;
 const smartDraft={};
 function smartRemember(){for(const e of document.querySelectorAll('[data-smart]'))smartDraft[e.dataset.smart]=e.value}
 function smartField(parent,label,key,value='',options=null){
@@ -64,5 +64,6 @@ function renderSmart(){
  move.append(make('p','smart-note','목록의 선택 버튼으로 원본을 지정하세요. 대상 폴더는 먼저 생성해야 합니다. 날짜와 분류는 위 문서 양식의 값을 사용합니다.'));
  btn(move,'이동/이름 변경',()=>{smartRemember();smartMutation('move',{source:smartData('source'),target:smartData('target'),category:smartData('category'),date:smartData('date')})},'primary');
  btn(move,'보관',()=>{smartRemember();smartMutation('archive',{source:smartData('source')})});
- btn(move,'수정본 저장',()=>{smartRemember();smartMutation('revise',{source:smartData('source'),text:smartData('text')})});forms.append(move);for(const card of forms.children){const actions=make('div','smart-actions');actions.append(...card.querySelectorAll(':scope>button'));card.append(actions)}panel.append(forms);
+ btn(move,'수정본 저장',()=>{smartRemember();smartMutation('revise',{source:smartData('source'),text:smartData('text')})});
+ if(smartState.undo){move.append(make('p','smart-note','마지막 이동: '+smartState.undo.to+' → '+smartState.undo.from));btn(move,'마지막 이동 되돌리기',async()=>{if(!await modal('마지막 이동을 되돌릴까요?',smartState.undo.from+'\n→ '+smartState.undo.to+'\n\n원래 위치와 이름으로 돌려놓습니다.','되돌리기'))return;smartRun('undo')})}forms.append(move);for(const card of forms.children){const actions=make('div','smart-actions');actions.append(...card.querySelectorAll(':scope>button'));card.append(actions)}panel.append(forms);
 }

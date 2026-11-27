@@ -95,6 +95,8 @@ class App:
             'folder_bulk_remove': self.on_folder_bulk_remove,
             'folder_compare': lambda v, progress: self.folder_compare.compare(v['source'], v['reference'], progress),
             'folder_remove': self.on_folder_remove,
+            'empty_find': self.on_empty_find,
+            'empty_remove': self.on_empty_remove,
             'grouping': self.on_grouping,
             'keeper': self.on_keeper,
             'scan': self.on_scan,
@@ -129,6 +131,7 @@ class App:
         self.word_keyword = ''
         self.similar_names = False
         self.file_views = []
+        self.empty_dirs = {}
         self.refs.clear()
 
     def dispatch(self, action, v, progress=lambda event: None):
@@ -277,6 +280,31 @@ class App:
     def on_folder_remove(self, v, progress):
         return self.update_after_folder_removal(self.folder_compare.move(v['token'], v.get('confirmed'), v.get('allow_unique'), recycle))
 
+    def on_empty_find(self, v, progress):
+        if not self.root:
+            raise ValueError('먼저 폴더 위치를 선택해 주세요.')
+        progress('빈 폴더를 찾고 있어요.')
+        self.empty_dirs = {secrets.token_hex(10): p for p in folder_ops.find_empty(self.root)}
+        return {'items': [{'id': k, 'path': str(p)} for k, p in self.empty_dirs.items()]}
+
+    def on_empty_remove(self, v, progress):
+        if v.get('confirmed') is not True:
+            raise ValueError('휴지통 이동 확인이 필요해요.')
+        ids = v.get('ids')
+        if not isinstance(ids, list) or not ids or any(k not in self.empty_dirs for k in ids):
+            raise ValueError('빈 폴더를 다시 찾아 주세요.')
+        moved, failed = [], []
+        for k in dict.fromkeys(ids):
+            path = self.empty_dirs.pop(k)
+            try:
+                if not folder_ops.still_empty(self.root, path):
+                    raise ValueError('찾은 뒤 파일이 생겨 건너뛰었어요.')
+                recycle(path)
+                moved.append(str(path))
+            except (OSError, ValueError) as e:
+                failed.append({'path': str(path), 'message': str(e)})
+        return self.update_after_folder_removal({'moved': moved, 'failed': failed})
+
     def on_grouping(self, v, progress):
         mode = v.get('word_mode', 'off')
         keyword = v.get('keyword', '')
@@ -335,6 +363,7 @@ class App:
             target = Path(chosen).absolute()
             if target != self.root:
                 self.rows, self.junks, self.index, self.stash = [], [], [], []
+                self.empty_dirs = {}
                 self.refs.clear()
             self.root = target
         last_update = 0.0
