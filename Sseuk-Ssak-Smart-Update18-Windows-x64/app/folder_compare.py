@@ -6,7 +6,7 @@ import secrets
 from pathlib import Path
 from download_versions import parse
 import folder_ops
-from engine import HOLD, APP, plain
+from engine import HOLD, APP, plain, system_path
 
 
 class FolderCompare:
@@ -29,7 +29,8 @@ class FolderCompare:
                 continue
             try:
                 if (
-                    not plain(p)
+                    system_path(p)
+                    or not plain(p)
                     or p == APP
                     or APP.is_relative_to(p)
                     or HOLD.casefold() in [v.casefold() for v in p.parts]

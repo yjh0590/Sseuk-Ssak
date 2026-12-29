@@ -52,5 +52,24 @@ class EmptyFolderTests(unittest.TestCase):
                 folder_ops.still_empty(root, root)
 
 
+class DriveRootTests(unittest.TestCase):
+    def test_system_folders_blocked(self):
+        from engine import safe, system_path
+
+        self.assertTrue(system_path(Path('C:/Windows/System32/notepad.exe')))
+        self.assertTrue(system_path(Path('D:/$RECYCLE.BIN/x')))
+        self.assertTrue(system_path(Path('C:/Program Files (x86)')))
+        self.assertFalse(system_path(Path('C:/Users/me/Downloads/a.zip')))
+        self.assertFalse(system_path(Path('C:/')))
+        self.assertFalse(safe(Path('C:/'), Path('C:/Windows/notepad.exe')))
+
+    def test_app_data(self):
+        from engine import app_data
+
+        self.assertTrue(app_data(Path('C:/Users/me/AppData/Local/x')))
+        self.assertFalse(app_data(Path('C:/Users/me/Documents/AppData')))
+        self.assertFalse(app_data(Path('C:/AppData')))
+
+
 if __name__ == '__main__':
     unittest.main()

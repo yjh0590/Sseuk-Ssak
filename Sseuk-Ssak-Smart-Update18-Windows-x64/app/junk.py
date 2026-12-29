@@ -4,7 +4,7 @@ import os
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from engine import APP, HOLD, plain, safe, signature
+from engine import APP, HOLD, plain, safe, signature, system_path
 
 PROTECTED = {
     "bin",
@@ -43,7 +43,7 @@ def protected(p):
 
 
 def allowed(root, p):
-    if protected(p) or root == Path(root.anchor) or not safe(root, p):
+    if protected(p) or not safe(root, p):
         return False
     return all(plain(parent) for parent in root.parents) and p.is_file()
 
@@ -68,7 +68,7 @@ def collect(folder, temp):
         if (
             not root.is_dir()
             or protected(root)
-            or root == Path(root.anchor)
+            or system_path(root)
             or not all(plain(a) for a in (root, *root.parents))
         ):
             continue
@@ -77,7 +77,7 @@ def collect(folder, temp):
             good = []
             for d in dirs:
                 try:
-                    if not protected(base / d) and plain(base / d):
+                    if not protected(base / d) and not system_path(base / d) and plain(base / d):
                         good.append(d)
                 except OSError as e:
                     errors.append(str(e))

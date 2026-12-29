@@ -8,6 +8,7 @@ import stat
 import zipfile
 import zlib
 from collections import defaultdict, namedtuple
+from functools import lru_cache
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -20,13 +21,43 @@ DEVICES = {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"} | {
 }
 
 
+# 드라이브 바로 아래의 Windows·프로그램·복구 폴더. 드라이브를 통째로 골라도 절대 건드리지 않는다.
+SYSTEM_DIRS = {
+    "windows", "windows.old", "program files", "program files (x86)", "programdata", "$recycle.bin",
+    "system volume information", "recovery", "perflogs", "boot", "$winreagent", "$windows.~bt",
+    "$windows.~ws", "$sysreset", "$getcurrent", "msocache", "config.msi", "onedrivetemp",
+}
+
+
+@lru_cache(maxsize=256)
+def _hidden_system(top):
+    try:
+        return getattr(top.lstat(), "st_file_attributes", 0) & 6 == 6  # 숨김 + 시스템
+    except OSError:
+        return False
+
+
+def system_path(path):
+    """True for anything inside a drive-level system folder, or a hidden+system item at drive level."""
+    parts = Path(path).parts
+    if len(parts) < 2:
+        return False
+    return parts[1].casefold() in SYSTEM_DIRS or _hidden_system(Path(parts[0], parts[1]))
+
+
+def app_data(path):
+    """True for <drive>/Users/<name>/AppData itself or anything inside it."""
+    parts = [v.casefold() for v in Path(path).parts]
+    return len(parts) >= 4 and parts[1] == "users" and parts[3] == "appdata"
+
+
 def plain(path):
     s = path.lstat()
     return not (stat.S_ISLNK(s.st_mode) or getattr(s, "st_file_attributes", 0) & 0x400)
 
 
 def safe(root, p):
-    if not p.is_relative_to(root) or p == root:
+    if not p.is_relative_to(root) or p == root or system_path(p):
         return False
     return all(plain(a) for a in (p, *p.parents) if a.is_relative_to(root))
 
@@ -101,10 +132,12 @@ def zipcheck(root, p):
 
 def scan(root, progress=lambda s: None, folder_data=None, across=False):
     root = Path(root).absolute()
-    if root == Path(root.anchor) or not plain(root) or root.is_relative_to(APP) or HOLD in root.parts:
-        raise ValueError("다운로드나 문서처럼 검사할 개인 폴더를 선택해 주세요.")
+    if system_path(root) or not plain(root) or root.is_relative_to(APP) or HOLD in root.parts:
+        raise ValueError("Windows·프로그램 폴더는 검사하지 않아요. 드라이브나 개인 폴더를 선택해 주세요.")
     files, errors, rows = {}, [], []
     sizes, names = defaultdict(list), defaultdict(list)
+    # 드라이브 전체 검사에서는 프로그램 설정·캐시(AppData)를 건너뛴다. 파일 수의 절반 이상이고 정리 대상이 아님.
+    skip_app_data = root == Path(root.anchor)
 
     def onerror(e):
         errors.append(str(e))
@@ -116,7 +149,13 @@ def scan(root, progress=lambda s: None, folder_data=None, across=False):
         good = []
         for d in dirs:
             try:
-                if d.casefold() != HOLD.casefold() and base / d != APP and plain(base / d):
+                if (
+                    d.casefold() != HOLD.casefold()
+                    and base / d != APP
+                    and not system_path(base / d)
+                    and not (skip_app_data and app_data(base / d))
+                    and plain(base / d)
+                ):
                     good.append(d)
             except OSError as e:
                 onerror(e)
@@ -126,7 +165,7 @@ def scan(root, progress=lambda s: None, folder_data=None, across=False):
                 continue
             p = base / n
             try:
-                if not plain(p) or not p.is_file():
+                if system_path(p) or not plain(p) or not p.is_file():
                     continue
                 sig = signature(p)
                 files[p] = sig

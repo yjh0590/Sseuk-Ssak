@@ -3,7 +3,7 @@
 import os
 from dataclasses import dataclass
 from pathlib import Path
-from engine import APP, HOLD, plain, safe, signature
+from engine import APP, HOLD, app_data, plain, safe, signature, system_path
 
 
 @dataclass(frozen=True)
@@ -98,13 +98,17 @@ def find_empty(root):
     Links, unreadable folders and anything holding a file (desktop.ini included) are never empty.
     """
     root = Path(root)
-    empty = set()
-    # Bottom-up, so children are decided before parents. Unreadable folders are not yielded.
-    for base, dirs, files in os.walk(root, topdown=False, followlinks=False):
+    seen = []
+    # Top-down so system folders are pruned, then decided children-first. Unreadable folders are not yielded.
+    for base, dirs, files in os.walk(root, followlinks=False):
         base = Path(base)
-        if files or _skip(base) or not plain(base):
-            continue
-        if all(base / d in empty for d in dirs):
+        # AppData의 빈 폴더는 프로그램이 만들어 두고 쓰는 경우가 많아 건드리지 않는다.
+        kept = [d for d in dirs if not _skip(base / d) and not system_path(base / d) and not app_data(base / d)]
+        seen.append((base, kept, bool(files) or len(kept) != len(dirs)))
+        dirs[:] = kept
+    empty = set()
+    for base, dirs, full in reversed(seen):
+        if not full and plain(base) and all(base / d in empty for d in dirs):
             empty.add(base)
     empty.discard(root)
     return sorted((p for p in empty if p.parent not in empty), key=lambda p: str(p).casefold())

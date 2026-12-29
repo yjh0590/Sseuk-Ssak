@@ -1,0 +1,37 @@
+{
+  // 이 저장소 전용 VS Code 설정. Python 포맷·린트 규칙은 루트의 ruff.toml을 따른다.
+
+  // 인터프리터: build.py runtime으로 만든 앱 런타임 (python.org 공식 서명 3.13.17)
+  "python.defaultInterpreterPath": "${workspaceFolder}/Sseuk-Ssak-Smart-Update18-Windows-x64/app/python/python.exe",
+  "python.analysis.extraPaths": ["Sseuk-Ssak-Smart-Update18-Windows-x64/app"],
+  "python.analysis.exclude": ["**/app/python/**", "build/**", "dist/**"],
+
+  // Python: 저장할 때 ruff format (ruff.toml: 120자, 따옴표 유지)
+  "[python]": {
+    "editor.defaultFormatter": "charliermarsh.ruff",
+    "editor.formatOnSave": true
+  },
+
+  // JS·HTML·CSS는 한 줄로 압축된 기존 스타일을 유지한다.
+  // 테스트가 소스 문자열을 그대로 확인하므로 저장 시 자동 포맷을 끈다.
+  "[javascript]": { "editor.formatOnSave": false },
+  "[html]": { "editor.formatOnSave": false },
+  "[css]": { "editor.formatOnSave": false },
+
+  // 테스트 탐색기: py -m unittest discover -s tests -t . 와 같은 설정
+  "python.testing.unittestEnabled": true,
+  "python.testing.pytestEnabled": false,
+  "python.testing.unittestArgs": ["-v", "-s", "./tests", "-t", ".", "-p", "test_*.py"],
+
+  // 런타임(약 2천 개 파일)과 빌드 결과물은 검색·파일 감시에서 제외
+  "search.exclude": {
+    "**/app/python": true,
+    "build": true,
+    "dist": true
+  },
+  "files.watcherExclude": {
+    "**/app/python/**": true,
+    "**/build/**": true,
+    "**/dist/**": true
+  }
+}
